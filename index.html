@@ -84,7 +84,7 @@ label{display:block;padding:8px}
 <footer>
 CLJ Smart Home<br>
 Feito para nossa casa ❤️<br>
-<small>Versão 1.1.1 • Simulação local • Avisos com app aberto</small>
+<small>Versão 1.1.2 • Simulação local • Avisos com app aberto</small>
 </footer>
 <script>
 const nomes=[
@@ -103,12 +103,12 @@ return JSON.parse(localStorage.getItem(chave)) ?? padrao;
 }catch(e){return padrao;}
 }
 let luzes=carregar("clj_luzes",nomes.map(()=>0));
-let modo=carregar("clj_cinema",[0]);
+let modo=carregar("clj_cinema_v2",[6,7]);
 let avisados=carregar("clj_avisados",{}); 
 if(!avisados || typeof avisados!=="object") avisados={};
 if(!Array.isArray(luzes)||luzes.length!==nomes.length) luzes=nomes.map(()=>0);
 luzes=luzes.map(t=>typeof t==="number"&&t>0&&t<=Date.now()?t:0);
-if(!Array.isArray(modo)) modo=[0];
+if(!Array.isArray(modo)) modo=[6,7];
 modo=modo.filter(i=>Number.isInteger(i)&&i>=0&&i<nomes.length);
 async function notificar(msg){
 try{
@@ -125,7 +125,7 @@ await notificar("SIMULAÇÃO: A luz da cozinha está ligada há 3 horas. Não é
 }
 function salvar(){
 try{localStorage.setItem("clj_luzes",JSON.stringify(luzes));
-localStorage.setItem("clj_cinema",JSON.stringify(modo));
+localStorage.setItem("clj_cinema_v2",JSON.stringify(modo));
 localStorage.setItem("clj_avisados",JSON.stringify(avisados));}catch(e){console.warn(e);}
 }
 function tempo(t){
