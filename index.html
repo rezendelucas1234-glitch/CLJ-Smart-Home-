@@ -69,8 +69,8 @@ label{display:block;padding:8px}
 <p class="subtitle">🌴 Casa do Lucas e Josy 🌴</p>
 <div class="status" id="status" aria-live="polite"></div>
 <div class="actions">
-<button onclick="all(false)">🌙 Apagar tudo</button>
-<button onclick="all(true)">☀️ Acender tudo</button>
+<button id="apagarTudo">🌙 Apagar tudo</button>
+<button id="acenderTudo">☀️ Acender tudo</button>
 <button onclick="cinema()">🎬 Modo cinema</button>
 <button onclick="chegada()">🏠 Cheguei em casa</button>
 </div>
@@ -84,7 +84,7 @@ label{display:block;padding:8px}
 <footer>
 CLJ Smart Home<br>
 Feito para nossa casa ❤️<br>
-<small>Versão 1.1 • Simulação local • Avisos com app aberto</small>
+<small>Versão 1.1.1 • Simulação local • Avisos com app aberto</small>
 </footer>
 <script>
 const nomes=[
@@ -170,7 +170,7 @@ indices.includes(i)?(t||Date.now()):0);
 luzes.forEach((t,i)=>{if(!t) delete avisados[i];});
 salvar();render();
 }
-function all(on){
+function controlarTodas(on){
 aplicar(on?nomes.map((_,i)=>i):[]);
 }
 function cinema(){aplicar(modo);}
@@ -194,6 +194,8 @@ salvar();
 document.getElementById("config").hidden=true;
 alert("Modo cinema atualizado!");
 }
+document.getElementById("apagarTudo").addEventListener("click",()=>controlarTodas(false));
+document.getElementById("acenderTudo").addEventListener("click",()=>controlarTodas(true));
 render();
 setInterval(render,15000);
 </script>
