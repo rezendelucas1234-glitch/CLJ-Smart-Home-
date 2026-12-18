@@ -1,0 +1,178 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160d29">
+<title>CLJ Smart Home</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;padding:20px;
+font-family:Arial,sans-serif;
+background:linear-gradient(150deg,#100b25,#351344,#672443);
+min-height:100vh;color:white;
+}
+h1{text-align:center;color:#ff83bd;margin-bottom:5px}
+.subtitle{text-align:center;color:#ffc38b}
+.status{
+text-align:center;padding:15px;
+background:#ffffff15;border-radius:15px;
+margin:20px 0;
+}
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:12px;
+}
+.room{
+background:#ffffff12;
+border:1px solid #ffffff30;
+border-radius:18px;
+padding:15px;text-align:center;
+}
+.room.active{
+border-color:#ffb66e;
+background:#ffb66e25;
+}
+button{
+border:0;border-radius:12px;
+padding:13px;font-weight:bold;
+background:#ff83bd;color:#21102c;
+cursor:pointer;
+}
+.room button{
+width:100%;margin-top:10px;
+background:#51435f;color:white;
+}
+.room.active button{
+background:#ffc078;color:#23102d;
+}
+.actions{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;margin:20px 0;
+}
+small{color:#dfc9e8}
+footer{text-align:center;margin-top:25px;color:#ffb4d7}
+#config{padding:16px;background:#251431;border-radius:15px}
+label{display:block;padding:8px}
+</style>
+</head>
+<body>
+<h1>CLJ SMART HOME</h1>
+<p class="subtitle">🌴 Casa do Lucas e Josy 🌴</p>
+<div class="status" id="status"></div>
+<div class="actions">
+<button onclick="all(false)">🌙 Apagar tudo</button>
+<button onclick="all(true)">☀️ Acender tudo</button>
+<button onclick="cinema()">🎬 Modo cinema</button>
+<button onclick="chegada()">🏠 Cheguei em casa</button>
+</div>
+<div class="grid" id="rooms"></div>
+<div class="actions">
+<button onclick="configurar()">⚙️ Editar cinema</button>
+<button onclick="alert('SIMULAÇÃO: A luz da cozinha está ligada há 3 horas.')">🔔 Testar aviso</button>
+</div>
+<div id="config" hidden></div>
+<div id="avisos"></div>
+<footer>
+CLJ Smart Home<br>
+Feito para nossa casa ❤️<br>
+<small>Versão de demonstração</small>
+</footer>
+<script>
+const nomes=[
+["🛋️","Sala"],
+["🍳","Cozinha"],
+["🛏️","Quarto casal"],
+["🎀","Quarto das meninas"],
+["🚪","Corredor"],
+["🚿","Banheiro"],
+["🌴","Varanda da sala"],
+["🌿","Varanda da cozinha"]
+];
+function carregar(chave,padrao){
+try{
+return JSON.parse(localStorage.getItem(chave)) ?? padrao;
+}catch(e){return padrao;}
+}
+let luzes=carregar("clj_luzes",nomes.map(()=>0));
+let modo=carregar("clj_cinema",[0]);
+let avisados=new Set();
+function salvar(){
+localStorage.setItem("clj_luzes",JSON.stringify(luzes));
+localStorage.setItem("clj_cinema",JSON.stringify(modo));
+}
+function tempo(t){
+let m=Math.floor((Date.now()-t)/60000);
+return Math.floor(m/60)+"h "+m%60+"min";
+}
+function render(){
+document.getElementById("status").textContent=
+"💡 "+luzes.filter(Boolean).length+" de 8 luzes ligadas";
+document.getElementById("rooms").innerHTML=
+nomes.map(([emoji,nome],i)=>`
+<div class="room ${luzes[i]?'active':''}">
+<div style="font-size:32px">${emoji}</div>
+<h3>${nome}</h3>
+<small>${luzes[i]?'Acesa há '+tempo(luzes[i]):'Desligada'}</small>
+<button onclick="alternar(${i})">
+${luzes[i]?'🟡 LIGADA':'⚪ DESLIGADA'}
+</button>
+</div>`).join("");
+let alertas=[];
+luzes.forEach((t,i)=>{
+if(t && ![0,6,7].includes(i) &&
+Date.now()-t>=10800000){
+alertas.push("⚠️ "+nomes[i][1]+": luz ligada há "+tempo(t));
+if(!avisados.has(i)){
+avisados.add(i);
+alert(alertas[alertas.length-1]);
+}
+}
+});
+document.getElementById("avisos").textContent=alertas.join(" | ");
+}
+function alternar(i){
+luzes[i]=luzes[i]?0:Date.now();
+avisados.delete(i);
+salvar();render();
+}
+function aplicar(indices){
+luzes=luzes.map((t,i)=>
+indices.includes(i)?(t||Date.now()):0);
+avisados.clear();
+salvar();render();
+}
+function all(on){
+aplicar(on?nomes.map((_,i)=>i):[]);
+}
+function cinema(){aplicar(modo);}
+function chegada(){aplicar([0]);}
+function configurar(){
+let c=document.getElementById("config");
+c.hidden=!c.hidden;
+c.innerHTML="<h3>Personalizar modo cinema</h3>"+
+nomes.map(([emoji,nome],i)=>`
+<label>
+<input type="checkbox" value="${i}"
+${modo.includes(i)?'checked':''}>
+${emoji} ${nome}
+</label>`).join("")+
+'<button onclick="salvarCinema()">Salvar configuração</button>';
+}
+function salvarCinema(){
+modo=Array.from(document.querySelectorAll(
+"#config input:checked")).map(e=>Number(e.value));
+salvar();
+document.getElementById("config").hidden=true;
+alert("Modo cinema atualizado!");
+}
+render();
+setInterval(render,15000);
+</script>
+</body>
+</html>
+
