@@ -91,7 +91,7 @@ label{display:block;padding:8px}
 </main><section id="accountBottom" class="status" hidden><small id="bottomCloudStatus" style="display:block;margin-bottom:8px"></small><small id="accountEmail" style="display:block;overflow-wrap:anywhere;margin-bottom:10px"></small><details id="accountSettings" hidden><summary>⚙️ Minha conta</summary><div class="actions"><button onclick="cljInvite()">Enviar convite</button><button onclick="cljLogout()">Sair</button></div></details></section><footer>
 CLJ Smart Home<br>
 Feito para nossa casa ❤️<br>
-<small>Versão 1.2.5 beta • Luzes simuladas • Avisos com app aberto</small>
+<small>Versão 1.2.6 beta • Luzes simuladas • Avisos com app aberto</small>
 </footer>
 <script>
 const nomes=[
@@ -256,7 +256,7 @@ async function refresh(){
 window.cljLogin=async()=>{const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)fail(error)};
 window.cljLogout=async()=>{await queue;const {error}=await db.auth.signOut();if(error)return fail(error);if(channel)await db.removeChannel(channel);user=null;home=null;channel=null;luzes=nomes.map(()=>0);salvar();render();screen();status('Entre com Google');};
 window.cljCreate=async()=>{try{if(!user||home)throw Error('Entre com Google e não tenha uma casa ainda');const {error}=await db.from('clj_homes').insert({lights:luzes});if(error)throw error;await refresh();}catch(e){fail(e)}};
-window.cljJoin=async()=>{try{if(!user||home)throw Error('Entre com Google e não tenha uma casa ainda');const code=prompt('Código de convite');if(!code)return;const {error}=await db.rpc('clj_join',{code:code.trim()});if(error)throw error;await refresh();}catch(e){fail(e)}};
+window.cljJoin=async()=>{try{if(!user||home)throw Error('Entre com Google e não tenha uma casa ainda');const code=prompt('Código de convite');if(!code)return;const {error}=await db.rpc('clj_join',{code:code.trim()});if(error){alert('Acesso negado. Convite inválido, expirado ou e-mail não autorizado.');return;}await refresh();}catch(e){alert('Não foi possível validar o convite. Tente novamente.');fail(e)}};
 window.cljInvite=async()=>{try{if(!home||home.owner_id!==user?.id||home.guest_id)throw Error('Convite indisponível');const email=prompt('E-mail Google da pessoa autorizada');if(!email)return;const {data,error}=await db.rpc('clj_make_invite',{target_email:email.trim()});if(error)throw error;prompt('Envie este código ao e-mail autorizado. Válido por 24 horas.',data);}catch(e){fail(e)}};
 window.cljPush=()=>{if(!home)return;const id=home.id, snapshot=[...luzes];pending++;queue=queue.then(async()=>{const {error}=await db.from('clj_homes').update({lights:snapshot}).eq('id',id);if(error)throw error;}).catch(fail).finally(()=>{pending--;if(!pending)refresh().catch(fail)});};
 const {data,error}=await db.auth.getSession();if(error)fail(error);user=data.session?.user||null;screen();if(user)refresh().catch(fail);else status('Entre com Google');
