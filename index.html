@@ -81,12 +81,12 @@ label{display:block;padding:8px}
 <button onclick="testarAviso()">🔔 Testar aviso</button>
 </div>
 <div id="config" hidden></div>
-<div id="configAlertas" hidden style="padding:16px;background:#251431;border-radius:15px"></div>
-<div id="avisos" role="status"></div>
+<div id="painelAlertas" hidden style="padding:16px;background:#251431;border-radius:15px"></div>
+<div class="actions"><button onclick="ativarNotificacoes()">🔔 Ativar notificações</button><button onclick="testeMinuto()">⏱️ Teste em 1 minuto</button></div><div id="diagnostico" role="status"></div><div id="avisos" role="status"></div>
 <footer>
 CLJ Smart Home<br>
 Feito para nossa casa ❤️<br>
-<small>Versão 1.1.3 • Simulação local • Avisos com app aberto</small>
+<small>Versão 1.1.4 • Simulação local • Avisos com app aberto</small>
 </footer>
 <script>
 const nomes=[
@@ -113,19 +113,24 @@ if(!Array.isArray(luzes)||luzes.length!==nomes.length) luzes=nomes.map(()=>0);
 luzes=luzes.map(t=>typeof t==="number"&&t>0&&t<=Date.now()?t:0);
 if(!Array.isArray(modo)) modo=[6,7];
 modo=modo.filter(i=>Number.isInteger(i)&&i>=0&&i<nomes.length);
+function diagnostico(msg){document.getElementById("diagnostico").textContent=msg;}
+function statusPermissao(){return "Notification" in window ? ({granted:"Liberada",denied:"Bloqueada",default:"Ainda não solicitada"}[Notification.permission]) : "Não suportada";}
+async function ativarNotificacoes(){
+try{if("Notification" in window && Notification.permission==="default") await Notification.requestPermission();diagnostico("Permissão: "+statusPermissao());}catch(e){diagnostico("Falha ao solicitar permissão: "+e.message);}
+}
 async function notificar(msg){
 try{
-if("Notification" in window && Notification.permission==="granted" && "serviceWorker" in navigator){
-const reg=await navigator.serviceWorker.getRegistration();
-if(reg){await reg.showNotification("CLJ Smart Home",{body:msg,icon:"./icon-192.png"});return;}
+if(!("Notification" in window)||Notification.permission!=="granted")throw Error("Permissão: "+statusPermissao());
+if(!("serviceWorker" in navigator))throw Error("Serviço de notificações indisponível");
+const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("Serviço não iniciou em 8 segundos")),8000))]);
+await reg.showNotification("CLJ Smart Home",{body:msg,icon:"./icon-192.png",tag:"clj-"+Date.now()});
+diagnostico("Notificação enviada ao Android. Confira a barra de notificações.");
+return true;
+}catch(e){diagnostico("Falha no envio: "+e.message+" | "+msg);return false;}
 }
-}catch(e){console.warn(e);}
-alert(msg);
-}
-async function testarAviso(){
-try{if("Notification" in window && Notification.permission==="default") await Notification.requestPermission();}catch(e){console.warn(e);}
-await notificar("SIMULAÇÃO: A luz da cozinha está ligada há 3 horas. Não é uma leitura real.");
-}
+async function testarAviso(){await ativarNotificacoes();await notificar("SIMULAÇÃO: A luz da cozinha está ligada há 3 horas. Não é uma leitura real.");}
+let testeTimer;
+async function testeMinuto(){await ativarNotificacoes();if(!("Notification" in window)||Notification.permission!=="granted")return;clearTimeout(testeTimer);diagnostico("Teste agendado para 1 minuto. Mantenha o app aberto e a tela ligada.");testeTimer=setTimeout(()=>notificar("SIMULAÇÃO: teste de notificação após 1 minuto."),60000);}
 function salvar(){
 try{localStorage.setItem("clj_luzes",JSON.stringify(luzes));
 localStorage.setItem("clj_cinema_v2",JSON.stringify(modo));
@@ -192,7 +197,7 @@ ${emoji} ${nome}
 '<button onclick="salvarCinema()">Salvar configuração</button>';
 }
 function configAlertas(){
-const c=document.getElementById("configAlertas");
+const c=document.getElementById("painelAlertas");
 c.hidden=!c.hidden;
 if(c.hidden)return;
 c.innerHTML='<h3>Configurações de notificações</h3><label><input id="alertAtivo" type="checkbox" '+(alertConfig.ativo?'checked':'')+'> Ativar alertas de luz ligada</label><label>Tempo para receber alertas <select id="alertMinutos">'+[[1,"1 minuto (teste)"],[30,"30 minutos"],[60,"1 hora"],[120,"2 horas"],[180,"3 horas"],[300,"5 horas"]].map(([v,n])=>'<option value="'+v+'" '+(v===alertConfig.minutos?'selected':'')+'>'+n+'</option>').join("")+'</select></label><h4>Cômodos sem alertas</h4>'+nomes.map(([emoji,nome],i)=>'<label><input class="alertExcluir" type="checkbox" value="'+i+'" '+(alertConfig.excluir.includes(i)?'checked':'')+'> '+emoji+' '+nome+'</label>').join("")+'<button onclick="salvarAlertas()">Salvar configurações</button><p><small>Simulação local: alertas automáticos com o app aberto.</small></p>';
@@ -202,7 +207,7 @@ async function salvarAlertas(){
 alertConfig={ativo:document.getElementById("alertAtivo").checked,minutos:Number(document.getElementById("alertMinutos").value),excluir:Array.from(document.querySelectorAll(".alertExcluir:checked")).map(e=>Number(e.value))};
 avisados={};
 salvar();
-document.getElementById("configAlertas").hidden=true;
+document.getElementById("painelAlertas").hidden=true;
 if(alertConfig.ativo){try{if("Notification" in window && Notification.permission==="default")await Notification.requestPermission();}catch(e){console.warn(e);}}
 render();
 }
@@ -216,6 +221,7 @@ alert("Modo cinema atualizado!");
 document.getElementById("apagarTudo").addEventListener("click",()=>controlarTodas(false));
 document.getElementById("acenderTudo").addEventListener("click",()=>controlarTodas(true));
 render();
+diagnostico("Permissão de notificações: "+statusPermissao());
 setInterval(render,15000);
 </script>
 </body>
