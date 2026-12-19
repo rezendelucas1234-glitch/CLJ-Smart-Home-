@@ -72,7 +72,7 @@ label{display:block;padding:8px}
 <body>
 <h1>CLJ SMART HOME</h1>
 <p class="subtitle">🌴 Casa do Lucas e Josy 🌴</p>
-<div class="status"><div id="cloudStatus">Modo local</div><div class="actions"><button onclick="cljLogin()">Entrar com Google</button><button onclick="cljLogout()">Sair</button><button onclick="cljCreate()">Criar casa</button><button onclick="cljJoin()">Entrar na casa</button><button onclick="cljInvite()">Convite</button></div></div><div class="status" id="status" aria-live="polite"></div>
+<div class="status" id="accountPanel"><div id="cloudStatus">Carregando conexão...</div><div id="loginPanel" hidden><h2>Bem-vindo à nossa casa ❤️</h2><button onclick="cljLogin()">Entrar com Google</button><p><small>Entre com sua própria conta.</small></p></div><div id="setupPanel" hidden><h2>Configure sua casa</h2><div class="actions"><button onclick="cljCreate()">Criar casa</button><button onclick="cljJoin()">Entrar na casa</button><button onclick="cljLogout()">Sair</button></div></div><details id="accountSettings" hidden><summary>⚙️ Minha conta</summary><div class="actions"><button onclick="cljInvite()">Convite</button><button onclick="cljLogout()">Sair</button></div></details></div><main id="controlPanel" hidden><div class="status" id="status" aria-live="polite"></div>
 <div class="actions">
 <button id="apagarTudo">🌙 Apagar tudo</button>
 <button id="acenderTudo">☀️ Acender tudo</button>
@@ -88,10 +88,10 @@ label{display:block;padding:8px}
 <div id="config" hidden></div>
 <div id="painelAlertas" hidden style="padding:16px;background:#251431;border-radius:15px"></div>
 <div class="actions"><button onclick="ativarNotificacoes()">🔔 Ativar notificações</button><button onclick="testeMinuto()">⏱️ Teste em 1 minuto</button></div><div id="diagnostico" role="status"></div><div id="avisos" role="status"></div>
-<footer>
+</main><footer>
 CLJ Smart Home<br>
 Feito para nossa casa ❤️<br>
-<small>Versão 1.2.0 beta • Luzes simuladas • Avisos com app aberto</small>
+<small>Versão 1.2.1 beta • Luzes simuladas • Avisos com app aberto</small>
 </footer>
 <script>
 const nomes=[
@@ -238,26 +238,28 @@ const db=createClient('https://xgjigfrtcmesrnuqxler.supabase.co','sb_publishable
 let user=null,home=null,channel=null,queue=Promise.resolve(),pending=0;
 const status=s=>document.getElementById('cloudStatus').textContent=s;
 const fail=e=>status('Erro: '+e.message);
+function screen(){document.getElementById('loginPanel').hidden=!!user;document.getElementById('setupPanel').hidden=!user||!!home;document.getElementById('accountSettings').hidden=!user||!home;document.getElementById('controlPanel').hidden=!user||!home;}
+
 async function refresh(){
  if(!user)return;
  const {data,error}=await db.from('clj_homes').select('*').limit(1).maybeSingle();
  if(error)throw error;
- if(!data){status('Conectado: '+user.email+' • Crie ou entre em uma casa');return;}
+ if(!data){home=null;screen();status('Conectado: '+user.email+' • Crie ou entre em uma casa');return;}
  if(home?.id!==data.id){
  if(channel)await db.removeChannel(channel);
  channel=db.channel('home-'+data.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'clj_homes',filter:'id=eq.'+data.id},()=>{if(!pending)refresh().catch(fail)}).subscribe();
  }
- home=data;
+ home=data;screen();
  if(!pending){luzes=data.lights;salvar();render();}
  status('Casa conectada • '+user.email);
 }
 window.cljLogin=async()=>{const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)fail(error)};
-window.cljLogout=async()=>{await queue;const {error}=await db.auth.signOut();if(error)return fail(error);if(channel)await db.removeChannel(channel);user=null;home=null;channel=null;luzes=nomes.map(()=>0);salvar();render();status('Modo local');};
+window.cljLogout=async()=>{await queue;const {error}=await db.auth.signOut();if(error)return fail(error);if(channel)await db.removeChannel(channel);user=null;home=null;channel=null;luzes=nomes.map(()=>0);salvar();render();screen();status('Entre com Google');};
 window.cljCreate=async()=>{try{if(!user||home)throw Error('Entre com Google e não tenha uma casa ainda');const {error}=await db.from('clj_homes').insert({lights:luzes});if(error)throw error;await refresh();}catch(e){fail(e)}};
 window.cljJoin=async()=>{try{if(!user||home)throw Error('Entre com Google e não tenha uma casa ainda');const code=prompt('Código de convite');if(!code)return;const {error}=await db.rpc('clj_join',{code:code.trim()});if(error)throw error;await refresh();}catch(e){fail(e)}};
 window.cljInvite=()=>{if(!home||home.owner_id!==user?.id||home.guest_id)return status('Convite indisponível');prompt('Envie este código somente à pessoa convidada',home.invite)};
 window.cljPush=()=>{if(!home)return;const id=home.id, snapshot=[...luzes];pending++;queue=queue.then(async()=>{const {error}=await db.from('clj_homes').update({lights:snapshot}).eq('id',id);if(error)throw error;}).catch(fail).finally(()=>{pending--;if(!pending)refresh().catch(fail)});};
-const {data,error}=await db.auth.getSession();if(error)fail(error);user=data.session?.user||null;if(user)refresh().catch(fail);
+const {data,error}=await db.auth.getSession();if(error)fail(error);user=data.session?.user||null;screen();if(user)refresh().catch(fail);else status('Entre com Google');
 setInterval(()=>{if(user&&!pending&&!document.hidden)refresh().catch(fail)},15000);
 </script></body>
 </html>
