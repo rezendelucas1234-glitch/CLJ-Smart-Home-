@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160d29">
+
+<title>CLJ Smart Home</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;padding:20px;
+font-family:Arial,sans-serif;
+background:linear-gradient(150deg,#100b25,#351344,#672443);
+min-height:100vh;color:white;
+}
+h1{text-align:center;color:#ff83bd;margin-bottom:5px}
+.subtitle{text-align:center;color:#ffc38b}
+.status{
+text-align:center;padding:15px;
+background:#ffffff15;border-radius:15px;
+margin:20px 0;
+}
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:12px;
+}
+.room{
+background:#ffffff12;
+border:1px solid #ffffff30;
+border-radius:18px;
+padding:15px;text-align:center;
+}
+.room.active{
+border-color:#ffb66e;
+background:#ffb66e25;
+}
+button{
+border:0;border-radius:12px;
+padding:13px;font-weight:bold;
+background:#ff83bd;color:#21102c;
+cursor:pointer;
+}
+.room button{
+width:100%;margin-top:10px;
+background:#51435f;color:white;
+}
+.room.active button{
+background:#ffc078;color:#23102d;
+}
+.actions{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;margin:20px 0;
+}
+small{color:#dfc9e8}
+footer{text-align:center;margin-top:25px;color:#ffb4d7}
+#config{padding:16px;background:#251431;border-radius:15px}
+label{display:block;padding:8px}
+.grid{grid-auto-rows:1fr;align-items:stretch}
+.room{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+.room h3{min-height:2.5em;display:flex;align-items:center;justify-content:center;line-height:1.25;margin:1em 0}
+.room small{display:block;min-height:2.5em;line-height:1.25;margin-bottom:10px}
+.room button{margin-top:auto;min-height:46px}
+</style>
+</head>
+<body>
+<h1>CLJ SMART HOME</h1>
+<p class="subtitle">🌴 Casa do Lucas e Josy 🌴</p>
+<div class="status" id="accountPanel"><div id="cloudStatus">Carregando conexão...</div><div id="loginPanel" hidden><h2>Bem-vindo à nossa casa ❤️</h2><button onclick="cljLogin()">Entrar com Google</button> <button onclick="cljPasskeyLogin()">Entrar com biometria</button><p><small>Entre com sua própria conta.</small></p></div><div id="setupPanel" hidden><h2>Configure sua casa</h2><div class="actions"><button onclick="cljJoin()">Entrar na casa</button><button onclick="cljLogout()">Sair</button></div></div></div><main id="controlPanel" hidden><div class="status" id="status" aria-live="polite"></div>
+<div class="actions">
+<button id="apagarTudo">🌙 Apagar tudo</button>
+<button id="acenderTudo">☀️ Acender tudo</button>
+<button onclick="cinema()">🎬 Modo cinema</button>
+<button onclick="chegada()">🏠 Cheguei em casa</button>
+</div>
+<div class="grid" id="rooms"></div>
+<div class="actions">
+<button onclick="configurar()">⚙️ Editar cinema</button>
+<button onclick="configAlertas()">⚙️ Configurar alertas</button>
+<button onclick="testarAviso()">🔔 Testar aviso</button>
+</div>
+<div id="config" hidden></div>
+<div id="painelAlertas" hidden style="padding:16px;background:#251431;border-radius:15px"></div>
+<div class="actions"><button onclick="ativarNotificacoes()">🔔 Ativar notificações</button><button onclick="testeMinuto()">⏱️ Teste em 1 minuto</button></div><div id="diagnostico" role="status"></div><div id="avisos" role="status"></div>
+</main><section id="accountBottom" class="status" hidden><small id="bottomCloudStatus" style="display:block;margin-bottom:8px"></small><small id="accountEmail" style="display:block;overflow-wrap:anywhere;margin-bottom:10px"></small><details id="accountSettings" hidden><summary>⚙️ Minha conta</summary><div class="actions"><button onclick="cljInvite()">Enviar convite</button><button onclick="cljRegisterPasskey()">Cadastrar biometria</button><button onclick="cljLogout()">Sair</button></div></details></section><footer>
+CLJ Smart Home<br>
+Feito para nossa casa ❤️<br>
+<small>Versão 1.3.0 beta • Teste separado • Luzes simuladas • Avisos com app aberto</small>
+</footer>
+<script>
+const nomes=[
+["🛋️","Sala"],
+["🍳","Cozinha"],
+["🛏️","Quarto casal"],
+["🎀","Quarto das meninas"],
+["🚪","Corredor"],
+["🚿","Banheiro"],
+["🌴","Varanda da sala"],
+["🌿","Varanda da cozinha"]
+];
+function carregar(chave,padrao){
+try{
+return JSON.parse(localStorage.getItem(chave)) ?? padrao;
+}catch(e){return padrao;}
+}
+let luzes=carregar("clj_beta_luzes",nomes.map(()=>0));
+let modo=carregar("clj_beta_cinema_v2",[6,7]);
+let alertConfig=carregar("clj_beta_alert_config",{ativo:true,minutos:180,excluir:[0,6,7]});
+const enviando=new Map();
+let avisados=carregar("clj_beta_avisados_v2",{}); 
+if(!avisados || typeof avisados!=="object") avisados={};
+if(!Array.isArray(luzes)||luzes.length!==nomes.length) luzes=nomes.map(()=>0);
+luzes=luzes.map(t=>typeof t==="number"&&t>0&&t<=Date.now()?t:0);
+if(!Array.isArray(modo)) modo=[6,7];
+modo=modo.filter(i=>Number.isInteger(i)&&i>=0&&i<nomes.length);
+function diagnostico(msg){document.getElementById("diagnostico").textContent=msg;}
+function statusPermissao(){return "Notification" in window ? ({granted:"Liberada",denied:"Bloqueada",default:"Ainda não solicitada"}[Notification.permission]) : "Não suportada";}
+async function ativarNotificacoes(){
+try{if("Notification" in window && Notification.permission==="default") await Notification.requestPermission();diagnostico("Permissão: "+statusPermissao());render();}catch(e){diagnostico("Falha ao solicitar permissão: "+e.message);}
+}
+async function notificar(msg){
+try{
+if(!("Notification" in window)||Notification.permission!=="granted")throw Error("Permissão: "+statusPermissao());
+if(!("serviceWorker" in navigator))throw Error("Serviço de notificações indisponível");
+const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("Serviço não iniciou em 8 segundos")),8000))]);
+await reg.showNotification("CLJ Smart Home",{body:msg,icon:"./icon-192.png",tag:"clj-"+Date.now()});
+diagnostico("Notificação enviada ao Android. Confira a barra de notificações.");
+return true;
+}catch(e){diagnostico("Falha no envio: "+e.message+" | "+msg);return false;}
+}
+async function testarAviso(){await ativarNotificacoes();await notificar("SIMULAÇÃO: A luz da cozinha está ligada há 3 horas. Não é uma leitura real.");}
+let testeTimer;
+async function testeMinuto(){await ativarNotificacoes();if(!("Notification" in window)||Notification.permission!=="granted")return;clearTimeout(testeTimer);diagnostico("Teste agendado para 1 minuto. Mantenha o app aberto e a tela ligada.");testeTimer=setTimeout(()=>notificar("SIMULAÇÃO: teste de notificação após 1 minuto."),60000);}
+function salvar(){
+try{localStorage.setItem("clj_beta_luzes",JSON.stringify(luzes));
+localStorage.setItem("clj_beta_cinema_v2",JSON.stringify(modo));
+localStorage.setItem("clj_beta_alert_config",JSON.stringify(alertConfig));
+localStorage.setItem("clj_beta_avisados_v2",JSON.stringify(avisados));}catch(e){console.warn(e);}
+}
+function tempo(t){
+let m=Math.floor((Date.now()-t)/60000);
+return Math.floor(m/60)+"h "+m%60+"min";
+}
+function render(){
+document.getElementById("status").textContent=
+"💡 "+luzes.filter(Boolean).length+" de 8 luzes ligadas";
+document.getElementById("rooms").innerHTML=
+nomes.map(([emoji,nome],i)=>`
+<div class="room ${luzes[i]?'active':''}">
+<div style="font-size:32px">${emoji}</div>
+<h3>${nome}</h3>
+<small>${luzes[i]?'Acesa há '+tempo(luzes[i]):'Desligada'}</small>
+<button onclick="alternar(${i})">
+${luzes[i]?'🟡 LIGADA':'⚪ DESLIGADA'}
+</button>
+</div>`).join("");
+let alertas=[];
+luzes.forEach((t,i)=>{
+if(t && alertConfig.ativo && !alertConfig.excluir.includes(i) &&
+Date.now()-t>=alertConfig.minutos*60000){
+alertas.push("⚠️ "+nomes[i][1]+": luz ligada há "+tempo(t));
+if(avisados[i]!==t && !enviando.has(i)){
+enviando.set(i,t);
+notificar("SIMULAÇÃO: "+alertas[alertas.length-1]).then(ok=>{
+if(ok && luzes[i]===t){avisados[i]=t;salvar();}
+}).finally(()=>enviando.delete(i));
+}
+}
+});
+document.getElementById("avisos").textContent=alertas.join(" | ");
+}
+function alternar(i){
+luzes[i]=luzes[i]?0:Date.now();
+delete avisados[i];
+salvar();render();window.cljPush?.();
+}
+function aplicar(indices){
+luzes=luzes.map((t,i)=>
+indices.includes(i)?(t||Date.now()):0);
+luzes.forEach((t,i)=>{if(!t) delete avisados[i];});
+salvar();render();window.cljPush?.();
+}
+function controlarTodas(on){
+aplicar(on?nomes.map((_,i)=>i):[]);
+}
+function cinema(){aplicar(modo);}
+function chegada(){aplicar([0]);}
+function configurar(){
+let c=document.getElementById("config");
+c.hidden=!c.hidden;
+c.innerHTML="<h3>Personalizar modo cinema</h3>"+
+nomes.map(([emoji,nome],i)=>`
+<label>
+<input type="checkbox" value="${i}"
+${modo.includes(i)?'checked':''}>
+${emoji} ${nome}
+</label>`).join("")+
+'<button onclick="salvarCinema()">Salvar configuração</button>';
+}
+function configAlertas(){
+const c=document.getElementById("painelAlertas");
+c.hidden=!c.hidden;
+if(c.hidden)return;
+c.innerHTML='<h3>Configurações de notificações</h3><label><input id="alertAtivo" type="checkbox" '+(alertConfig.ativo?'checked':'')+'> Ativar alertas de luz ligada</label><label>Tempo para receber alertas <select id="alertMinutos">'+[[1,"1 minuto (teste)"],[30,"30 minutos"],[60,"1 hora"],[120,"2 horas"],[180,"3 horas"],[300,"5 horas"]].map(([v,n])=>'<option value="'+v+'" '+(v===alertConfig.minutos?'selected':'')+'>'+n+'</option>').join("")+'</select></label><h4>Cômodos sem alertas</h4>'+nomes.map(([emoji,nome],i)=>'<label><input class="alertExcluir" type="checkbox" value="'+i+'" '+(alertConfig.excluir.includes(i)?'checked':'')+'> '+emoji+' '+nome+'</label>').join("")+'<button onclick="salvarAlertas()">Salvar configurações</button><p><small>Simulação local: alertas automáticos com o app aberto.</small></p>';
+c.scrollIntoView({block:"nearest"});
+}
+async function salvarAlertas(){
+alertConfig={ativo:document.getElementById("alertAtivo").checked,minutos:Number(document.getElementById("alertMinutos").value),excluir:Array.from(document.querySelectorAll(".alertExcluir:checked")).map(e=>Number(e.value))};
+avisados={};
+salvar();
+document.getElementById("painelAlertas").hidden=true;
+if(alertConfig.ativo){try{if("Notification" in window && Notification.permission==="default")await Notification.requestPermission();}catch(e){console.warn(e);}}
+render();
+}
+function salvarCinema(){
+modo=Array.from(document.querySelectorAll(
+"#config input:checked")).map(e=>Number(e.value));
+salvar();
+document.getElementById("config").hidden=true;
+alert("Modo cinema atualizado!");
+}
+document.getElementById("apagarTudo").addEventListener("click",()=>controlarTodas(false));
+document.getElementById("acenderTudo").addEventListener("click",()=>controlarTodas(true));
+render();
+diagnostico("Permissão de notificações: "+statusPermissao());
+setInterval(render,5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render();});
+</script>
+<script type="module">
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/+esm';
+const db=createClient('https://xgjigfrtcmesrnuqxler.supabase.co','sb_publishable_AEZXrfwuEZ9aD8qwKe1zwA_-MILyNoP',{auth:{experimental:{passkey:true},storageKey:'clj-beta-auth-v130'}});
+let user=null,home=null,channel=null,queue=Promise.resolve(),pending=0;
+const status=s=>{document.getElementById('cloudStatus').textContent=s;document.getElementById('bottomCloudStatus').textContent=s;};
+const fail=e=>status('Erro: '+e.message);
+function screen(){document.getElementById('accountPanel').hidden=!!user&&!!home;document.getElementById('accountBottom').hidden=!user||!home;document.getElementById('accountEmail').textContent=user?.email||'';document.getElementById('loginPanel').hidden=!!user;document.getElementById('setupPanel').hidden=!user||!!home;document.getElementById('accountSettings').hidden=!user||!home;document.getElementById('controlPanel').hidden=!user||!home;}
+
+async function refresh(){
+ if(!user)return;
+ const {data,error}=await db.from('clj_homes').select('*').limit(1).maybeSingle();
+ if(error)throw error;
+ if(!data){home=null;screen();status('Conectado: '+user.email+' • Crie ou entre em uma casa');return;}
+ if(home?.id!==data.id){
+ if(channel)await db.removeChannel(channel);
+ channel=db.channel('home-'+data.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'clj_homes',filter:'id=eq.'+data.id},()=>{if(!pending)refresh().catch(fail)}).subscribe();
+ }
+ home=data;screen();
+ if(!pending){luzes=data.lights;salvar();render();}
+ status('🟢 Casa conectada');
+}
+let passkeyBusy=false;
+window.cljRegisterPasskey=async()=>{if(!user||passkeyBusy)return;passkeyBusy=true;try{if(!window.PublicKeyCredential)throw Error('Biometria indisponível neste navegador');const {error}=await db.auth.registerPasskey();if(error)throw error;alert('Credencial cadastrada. Para testar, saia e entre com biometria.');}catch(e){alert('Não foi possível cadastrar: '+e.message);}finally{passkeyBusy=false;}};
+window.cljPasskeyLogin=async()=>{if(user||passkeyBusy)return;passkeyBusy=true;try{if(!window.PublicKeyCredential)throw Error('Biometria indisponível neste navegador');const {data,error}=await db.auth.signInWithPasskey();if(error)throw error;user=data.user||data.session?.user;if(!user)throw Error('Sessão não recebida');screen();await refresh();}catch(e){fail(e);}finally{passkeyBusy=false;}};
+window.cljLogin=async()=>{const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)fail(error)};
+window.cljLogout=async()=>{await queue;const {error}=await db.auth.signOut({scope:'local'});if(error)return fail(error);if(channel)await db.removeChannel(channel);user=null;home=null;channel=null;luzes=nomes.map(()=>0);salvar();render();screen();status('Entre com Google');};
+window.cljCreate=async()=>{return;try{if(!user||home)throw Error('Entre com Google e não tenha uma casa ainda');const {error}=await db.from('clj_homes').insert({lights:luzes});if(error)throw error;await refresh();}catch(e){fail(e)}};
+window.cljJoin=async()=>{alert('Convites desativados no teste');return;try{if(!user||home)throw Error('Entre com Google e não tenha uma casa ainda');const code=prompt('Código de convite');if(!code)return;const {error}=await db.rpc('clj_join',{code:code.trim()});if(error)throw error;await refresh();}catch(e){fail(e)}};
+window.cljInvite=()=>{alert('Convites desativados no teste');return;if(!home||home.owner_id!==user?.id||home.guest_id)return status('Convite indisponível');prompt('Envie este código somente à pessoa convidada',home.invite)};
+window.cljPush=()=>{status('Beta: alterações de luzes não são enviadas');return;const id=home.id, snapshot=[...luzes];pending++;queue=queue.then(async()=>{const {error}=await db.from('clj_homes').update({lights:snapshot}).eq('id',id);if(error)throw error;}).catch(fail).finally(()=>{pending--;if(!pending)refresh().catch(fail)});};
+const {data,error}=await db.auth.getSession();if(error)fail(error);user=data.session?.user||null;screen();if(user)refresh().catch(fail);else status('Entre com Google');
+setInterval(()=>{if(user&&!pending&&!document.hidden)refresh().catch(fail)},15000);
+</script></body>
+</html>
+
