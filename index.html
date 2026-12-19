@@ -88,10 +88,10 @@ label{display:block;padding:8px}
 <div id="config" hidden></div>
 <div id="painelAlertas" hidden style="padding:16px;background:#251431;border-radius:15px"></div>
 <div class="actions"><button onclick="ativarNotificacoes()">🔔 Ativar notificações</button><button onclick="testeMinuto()">⏱️ Teste em 1 minuto</button></div><div id="diagnostico" role="status"></div><div id="avisos" role="status"></div>
-</main><section id="accountBottom" class="status" hidden><small id="accountEmail" style="display:block;overflow-wrap:anywhere;margin-bottom:10px"></small><details id="accountSettings" hidden><summary>⚙️ Minha conta</summary><div class="actions"><button onclick="cljInvite()">Enviar convite</button><button onclick="cljLogout()">Sair</button></div></details></section><footer>
+</main><section id="accountBottom" class="status" hidden><small id="bottomCloudStatus" style="display:block;margin-bottom:8px"></small><small id="accountEmail" style="display:block;overflow-wrap:anywhere;margin-bottom:10px"></small><details id="accountSettings" hidden><summary>⚙️ Minha conta</summary><div class="actions"><button onclick="cljInvite()">Enviar convite</button><button onclick="cljLogout()">Sair</button></div></details></section><footer>
 CLJ Smart Home<br>
 Feito para nossa casa ❤️<br>
-<small>Versão 1.2.3 beta • Luzes simuladas • Avisos com app aberto</small>
+<small>Versão 1.2.4 beta • Luzes simuladas • Avisos com app aberto</small>
 </footer>
 <script>
 const nomes=[
@@ -236,9 +236,9 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)render();}
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const db=createClient('https://xgjigfrtcmesrnuqxler.supabase.co','sb_publishable_AEZXrfwuEZ9aD8qwKe1zwA_-MILyNoP');
 let user=null,home=null,channel=null,queue=Promise.resolve(),pending=0;
-const status=s=>document.getElementById('cloudStatus').textContent=s;
+const status=s=>{document.getElementById('cloudStatus').textContent=s;document.getElementById('bottomCloudStatus').textContent=s;};
 const fail=e=>status('Erro: '+e.message);
-function screen(){document.getElementById('accountBottom').hidden=!user||!home;document.getElementById('accountEmail').textContent=user?.email||'';document.getElementById('loginPanel').hidden=!!user;document.getElementById('setupPanel').hidden=!user||!!home;document.getElementById('accountSettings').hidden=!user||!home;document.getElementById('controlPanel').hidden=!user||!home;}
+function screen(){document.getElementById('accountPanel').hidden=!!user&&!!home;document.getElementById('accountBottom').hidden=!user||!home;document.getElementById('accountEmail').textContent=user?.email||'';document.getElementById('loginPanel').hidden=!!user;document.getElementById('setupPanel').hidden=!user||!!home;document.getElementById('accountSettings').hidden=!user||!home;document.getElementById('controlPanel').hidden=!user||!home;}
 
 async function refresh(){
  if(!user)return;
