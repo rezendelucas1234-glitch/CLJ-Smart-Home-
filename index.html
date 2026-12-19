@@ -62,6 +62,11 @@ small{color:#dfc9e8}
 footer{text-align:center;margin-top:25px;color:#ffb4d7}
 #config{padding:16px;background:#251431;border-radius:15px}
 label{display:block;padding:8px}
+.grid{grid-auto-rows:1fr;align-items:stretch}
+.room{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+.room h3{min-height:2.5em;display:flex;align-items:center;justify-content:center;line-height:1.25;margin:1em 0}
+.room small{display:block;min-height:2.5em;line-height:1.25;margin-bottom:10px}
+.room button{margin-top:auto;min-height:46px}
 </style>
 </head>
 <body>
@@ -86,7 +91,7 @@ label{display:block;padding:8px}
 <footer>
 CLJ Smart Home<br>
 Feito para nossa casa ❤️<br>
-<small>Versão 1.1.5 • Simulação local • Avisos com app aberto</small>
+<small>Versão 1.1.6 • Simulação local • Avisos com app aberto</small>
 </footer>
 <script>
 const nomes=[
